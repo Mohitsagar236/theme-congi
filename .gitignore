@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+packages/theme/dist/
+
+# Verdaccio local state
+verdaccio/storage/
+verdaccio/htpasswd
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Editor artefacts
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Test coverage reports
+coverage/
+.nyc_output/
+
+# npm / yarn lock files generated locally during dev
+# (keep package-lock.json for reproducible CI installs)
+yarn.lock
+pnpm-lock.yaml

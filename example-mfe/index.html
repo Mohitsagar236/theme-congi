@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Example MFE</title>
+  <!--
+    MFE CONTRACT (Section 12.1):
+      - Use var() for EVERY colour, font, and spacing value.
+      - Ship CSS for ALL layout variant classes (layout-sidebar, layout-top-nav).
+      - Ship CSS for ALL density classes (density-compact, density-comfortable).
+      - NEVER load the theme bundle independently.
+      - NEVER write to ctms:theme-preference or ctms:token-cache in localStorage.
+      - Optionally listen for 'theme-changed' on window for programmatic reactions.
+  -->
+  <link rel="stylesheet" href="styles/mfe.css" />
+</head>
+<body>
+  <div class="mfe-container" role="region" aria-label="Example micro-frontend">
+
+    <header class="mfe-header">
+      <h2 class="mfe-title">Example Micro-Frontend</h2>
+      <span class="mfe-badge" aria-label="Status: live">Live</span>
+    </header>
+
+    <div class="mfe-body">
+
+      <!-- Metric cards -->
+      <div class="card-grid" role="list" aria-label="Metrics">
+
+        <article class="card" role="listitem" aria-labelledby="card-users-title">
+          <h3 id="card-users-title" class="card__title">Active Users</h3>
+          <p class="card__value">12,847</p>
+          <p class="card__delta card__delta--positive" aria-label="Up 4.2% this week">↑ 4.2% this week</p>
+        </article>
+
+        <article class="card" role="listitem" aria-labelledby="card-revenue-title">
+          <h3 id="card-revenue-title" class="card__title">Revenue</h3>
+          <p class="card__value">$94,200</p>
+          <p class="card__delta card__delta--positive" aria-label="Up 11.8% this month">↑ 11.8% this month</p>
+        </article>
+
+        <article class="card" role="listitem" aria-labelledby="card-errors-title">
+          <h3 id="card-errors-title" class="card__title">Error Rate</h3>
+          <p class="card__value">0.04%</p>
+          <p class="card__delta card__delta--negative" aria-label="Up 0.01% today">↑ 0.01% today</p>
+        </article>
+
+      </div><!-- /.card-grid -->
+
+      <!-- Action bar -->
+      <div class="action-bar">
+        <button class="btn btn--primary" type="button">Primary Action</button>
+        <button class="btn btn--secondary" type="button">Secondary</button>
+        <button class="btn btn--danger" type="button">Destructive</button>
+      </div>
+
+      <!-- Inline alerts -->
+      <div role="status" class="alert alert--success">
+        <strong>Success:</strong> Configuration saved successfully.
+      </div>
+
+      <div role="alert" class="alert alert--error">
+        <strong>Error:</strong> Failed to connect to service endpoint.
+      </div>
+
+    </div><!-- /.mfe-body -->
+  </div><!-- /.mfe-container -->
+
+  <script>
+    /**
+     * MFE theme application (Section 12.1)
+     *
+     * CSS custom properties set on the HOST's document.documentElement do NOT
+     * propagate across iframe boundaries. The host sends the full token payload
+     * via postMessage; we apply it to THIS document's root so all var() calls
+     * in mfe.css resolve correctly.
+     *
+     * Security: only accept messages from the same origin as the host.
+     * In a cross-origin MFE deployment, replace location.origin with the
+     * explicit trusted host origin (e.g. 'https://app.ctms.example.com').
+     */
+    /**
+     * The origin of the HOST application that is allowed to send theme messages.
+     * For same-origin deployments (host and MFE on the same domain), this is
+     * window.location.origin — correct because both share the same origin.
+     *
+     * For CROSS-ORIGIN deployments, replace with the explicit host origin:
+     *   const TRUSTED_HOST_ORIGIN = 'https://app.ctms.example.com';
+     * NEVER use '*' in production — it allows any web page to inject theme data.
+     */
+    const TRUSTED_HOST_ORIGIN = window.location.origin || null;
+
+    const KNOWN_LAYOUT_CLASSES  = ['layout-sidebar', 'layout-top-nav'];
+    const KNOWN_DENSITY_CLASSES = ['density-compact', 'density-comfortable'];
+
+    function applyThemeTokens(data) {
+      if (!data || typeof data.tokens !== 'object') return;
+
+      // 1. Set every CSS custom property on this document's :root
+      const root = document.documentElement;
+      Object.entries(data.tokens).forEach(function(entry) {
+        root.style.setProperty('--' + entry[0], entry[1]);
+      });
+
+      // 2. Swap layout class on this document's <body>
+      KNOWN_LAYOUT_CLASSES.forEach(function(cls) { document.body.classList.remove(cls); });
+      if (data.layout) { document.body.classList.add(data.layout); }
+
+      // 3. Swap density class on this document's <body>
+      KNOWN_DENSITY_CLASSES.forEach(function(cls) { document.body.classList.remove(cls); });
+      if (data.density) { document.body.classList.add(data.density); }
+
+      console.log('[example-mfe] Applied theme:', data.themeName);
+
+      // 4. Programmatic reactions — re-render canvas/chart elements here
+      // e.g. myChart.update({ color: getComputedStyle(root).getPropertyValue('--color-primary') });
+    }
+
+    /**
+     * postMessage handler — receives full theme from the host application.
+     * Validates origin before processing (OWASP A01 / broken access control).
+     */
+    window.addEventListener('message', function (event) {
+      if (TRUSTED_HOST_ORIGIN !== null && event.origin !== TRUSTED_HOST_ORIGIN) return;
+      if (!event.data || event.data.type !== 'ctms:theme-changed') return;
+      applyThemeTokens(event.data);
+    });
+
+    /**
+     * Same-document event — fires when host and MFE share the same browsing
+     * context (not inside an iframe). Kept for completeness.
+     */
+    window.addEventListener('theme-changed', function (event) {
+      if (event.detail && event.detail.theme) {
+        applyThemeTokens(event.detail.theme);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  // jsconfig.json — VS Code JavaScript project configuration.
+  // Enables path aliases, DOM types, and IDE-level type checking for all
+  // JS files that reference @ctms/theme types via JSDoc import() annotations.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "checkJs": false,
+    "strict": false,
+    "noEmit": true,
+
+    // Map the @ctms/theme package name used in JSDoc imports to the local source.
+    // This lets IDE tooling resolve types without publishing to a registry first.
+    "paths": {
+      "@ctms/theme":   ["packages/theme/src/index.js"],
+      "@ctms/theme/*": ["packages/theme/src/*"]
+    }
+  },
+  "include": [
+    "host-app/src/**/*.js",
+    "packages/theme/src/**/*.js",
+    "packages/theme/src/types.d.ts",
+    "ci/**/*.js"
+  ],
+  "exclude": [
+    "node_modules",
+    "packages/theme/dist"
+  ]
+}

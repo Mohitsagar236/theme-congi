@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="CTMS Host Application — MFE shell with runtime theme switching" />
+  <title>CTMS — Theme Configuration</title>
+
+  <!--
+    Theme bundle loaded from CDN stable URL (Section 6 / 12.2).
+    In production replace this src with:
+      https://cdn.example.com/themes/stable/all-themes.js
+    The stable URL has a 60-second CDN TTL; the versioned URL is forever-cached.
+    NEVER hardcode a versioned URL here — doing so breaks the no-redeploy guarantee.
+  -->
+  <script src="../packages/theme/dist/all-themes.js" id="ctms-theme-bundle"></script>
+
+  <link rel="stylesheet" href="styles/base.css" />
+</head>
+
+<!--
+  Layout and density classes are applied by applyTheme() on startup.
+  Default classes below act as a FOUC guard — replaced before first paint
+  when the theme bundle is loaded synchronously via the <script> above.
+-->
+<body class="layout-sidebar density-comfortable">
+
+  <!-- Skip link for keyboard users (WCAG 2.4) -->
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- ── Application header ─────────────────────────────────────────── -->
+  <header class="app-header" role="banner">
+    <a href="/" class="app-logo" aria-label="CTMS home">
+      <span class="app-logo__text">CTMS</span>
+    </a>
+
+    <nav class="app-nav" role="navigation" aria-label="Main">
+      <a href="#" class="app-nav__link">Dashboard</a>
+      <a href="#" class="app-nav__link">Reports</a>
+      <a href="#" class="app-nav__link">Settings</a>
+    </nav>
+
+    <!-- Theme selector — populated from catalogue, never hardcoded (Section 12.2) -->
+    <div class="theme-selector" role="group" aria-label="Theme selection">
+      <label for="theme-select" class="theme-selector__label">
+        Theme: <span id="active-theme-label" class="theme-selector__active"></span>
+      </label>
+      <select
+        id="theme-select"
+        class="theme-selector__dropdown"
+        aria-describedby="theme-select-hint"
+      >
+        <option value="">Loading…</option>
+      </select>
+      <span id="theme-select-hint" class="sr-only">
+        Select a visual theme. Changes apply instantly — no page reload required.
+      </span>
+    </div>
+  </header>
+
+  <!-- ── Page layout ───────────────────────────────────────────────── -->
+  <div class="app-layout">
+
+    <!-- Sidebar (shown in layout-sidebar variant, hidden in layout-top-nav) -->
+    <aside class="app-sidebar" role="complementary" aria-label="Sidebar navigation">
+      <nav aria-label="Sidebar">
+        <ul class="app-sidebar__list">
+          <li><a href="#" class="app-sidebar__link app-sidebar__link--active">Overview</a></li>
+          <li><a href="#" class="app-sidebar__link">Analytics</a></li>
+          <li><a href="#" class="app-sidebar__link">Users</a></li>
+          <li><a href="#" class="app-sidebar__link">Configuration</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <!-- Main content -->
+    <main class="app-main" id="main-content" tabindex="-1">
+      <h1 class="page-title">Theme Configuration Demo</h1>
+      <p class="page-subtitle">
+        Switch themes using the dropdown above. Every micro-frontend updates instantly —
+        no page reload or redeployment required.
+      </p>
+
+      <!-- Example MFE embedded as an iframe -->
+      <section class="mfe-slot" aria-label="Example micro-frontend">
+        <iframe
+          src="../example-mfe/index.html"
+          title="Example Micro-Frontend"
+          class="mfe-frame"
+          data-mfe="example"
+          id="example-mfe"
+        ></iframe>
+      </section>
+
+      <!-- Live token preview — populated by main.js on each theme switch -->
+      <section class="token-preview" aria-labelledby="preview-heading">
+        <h2 id="preview-heading">Active Theme Tokens</h2>
+        <div class="token-grid" id="token-grid" role="list" aria-live="polite" aria-label="Theme token values">
+          <!-- Populated by JavaScript -->
+        </div>
+      </section>
+    </main>
+
+  </div><!-- /.app-layout -->
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

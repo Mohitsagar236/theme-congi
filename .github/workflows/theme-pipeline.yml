@@ -1,0 +1,179 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# .github/workflows/theme-pipeline.yml
+#
+# CTMS Theme Pipeline (Section 11.1 / 12.3)
+#
+# Jobs:
+#   1. wcag-check    — WCAG 2.2 AA checks across ALL themes (blocks all else)
+#   2. publish       — Publish @ctms/theme to Verdaccio (main branch only)
+#   3. build-bundle  — Compile all-themes.js and upload to CDN
+#
+# Required GitHub Secrets (never appear in code):
+#   NPM_TOKEN          NPM auth token for Verdaccio publish / install
+#   VERDACCIO_URL      Full URL to Verdaccio registry (e.g. https://registry.ctms.internal)
+#   CDN_BUCKET         S3 bucket name for CDN uploads
+#   AWS_ACCESS_KEY_ID  AWS credentials for CDN upload
+#   AWS_SECRET_ACCESS_KEY
+#   AWS_REGION
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Theme Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/theme/**'
+      - 'ci/**'
+      - 'host-app/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/theme/**'
+      - 'ci/**'
+      - 'host-app/**'
+  workflow_dispatch:
+
+jobs:
+
+  # ── Job 1: WCAG 2.2 AA Checks ────────────────────────────────────────────
+  # Runs on every push and PR. Blocks all downstream jobs on failure.
+  # Section 12.3: "Run WCAG checks against every colour combination in every theme."
+  wcag-check:
+    name: WCAG 2.2 AA — All Themes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run WCAG 2.2 AA checks across all themes
+        run: node ci/wcag-check.js
+        # Exit code 1 if any theme fails — publish is blocked here.
+
+  # ── Job 1b: Unit Tests ───────────────────────────────────────────────────
+  # Runs in parallel with wcag-check. Both must pass before publish.
+  unit-tests:
+    name: Unit Tests (Jest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit test suite
+        run: npm test
+
+  # ── Job 2: Publish to Verdaccio ──────────────────────────────────────────
+  # Only runs on push to main after wcag-check passes.
+  # NPM_TOKEN is decrypted only inside this job — never written to disk.
+  publish:
+    name: Publish @ctms/theme to Verdaccio
+    runs-on: ubuntu-latest
+    needs: [wcag-check, unit-tests]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: verdaccio
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          registry-url: ${{ secrets.VERDACCIO_URL }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish @ctms/theme
+        run: npm publish --workspace=packages/theme
+        env:
+          # NODE_AUTH_TOKEN is the standard env var consumed by npm CLI
+          # when registry-url is configured above. Never log or echo this.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  # ── Job 3: Build CDN Bundle ───────────────────────────────────────────────
+  # Compiles all themes into all-themes.js and uploads two CDN paths:
+  #   Versioned: /themes/{version}/all-themes.js  (Cache-Control: immutable)
+  #   Stable:    /themes/stable/all-themes.js     (Cache-Control: max-age=60)
+  # Then points the 'stable' dist-tag at the new version (Section 10.1).
+  build-bundle:
+    name: Build & Upload CDN Bundle
+    runs-on: ubuntu-latest
+    needs: publish
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: cdn
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          registry-url: ${{ secrets.VERDACCIO_URL }}
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Build all-themes.js bundle
+        run: npm run build --workspace=packages/theme
+
+      - name: Read package version
+        id: pkg
+        run: |
+          VERSION=$(node -p "require('./packages/theme/package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload versioned bundle (permanent cache)
+        run: |
+          aws s3 cp packages/theme/dist/all-themes.js \
+            "s3://${{ secrets.CDN_BUCKET }}/themes/${{ steps.pkg.outputs.version }}/all-themes.js" \
+            --cache-control "max-age=31536000, immutable" \
+            --content-type "application/javascript"
+        env:
+          AWS_ACCESS_KEY_ID:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION:            ${{ secrets.AWS_REGION }}
+
+      - name: Upload stable bundle (60-second TTL)
+        run: |
+          aws s3 cp packages/theme/dist/all-themes.js \
+            "s3://${{ secrets.CDN_BUCKET }}/themes/stable/all-themes.js" \
+            --cache-control "max-age=60" \
+            --content-type "application/javascript"
+        env:
+          AWS_ACCESS_KEY_ID:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION:            ${{ secrets.AWS_REGION }}
+
+      - name: Point stable dist-tag at new version (Section 10.1)
+        run: |
+          npm dist-tag add "@ctms/theme@${{ steps.pkg.outputs.version }}" stable
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

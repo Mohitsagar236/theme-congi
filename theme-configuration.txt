@@ -1,0 +1,679 @@
+﻿Theme Configuration
+
+Theme Configuration
+How We Build, Ship, and Update Themes for the Web
+
+Using NPM, Verdaccio, and Runtime Theme Switching
+
+Web Only WCAG 2.2 AA
+
+Light & Dark Mode No Database
+
+Page 1
+
+
+
+Theme Configuration
+
+1  What Is This?
+This document describes how the team builds, ships, and updates themes for web-based micro 
+frontend (MFE) applications. The system has two distinct purposes that work together.
+
+The first purpose is a versioned, quality-gated pipeline for shipping theme definitions. Designers 
+update design token values, CI validates them for accessibility compliance, and the compiled 
+theme catalogue is delivered to a CDN. This handles how new themes or updated tokens reach 
+users.
+
+The second purpose is real-time runtime theme switching. A theme selector in the host 
+application's header lets users choose from available themes instantly. The entire application — 
+including every MFE — reflects the change immediately, with no page reload and no 
+redeployment of any service.
+
+Themes cover more than colours. Each theme definition includes colour tokens, typography, 
+spacing, and layout configuration. This means switching themes can change the visual identity 
+and the structural feel of the application in a single user action.
+
+Verdaccio acts as the versioning and quality gate layer in this system. It is not the real-time 
+delivery mechanism. Once the theme bundle is on the CDN, all switching happens entirely in the  
+browser.
+
+2  Architecture
+
+2.1  System Flow
+The system separates into two flows: the pipeline flow (how themes are built and shipped) and 
+the runtime flow (how the user selects and applies themes).
+
+Pipeline flow: Designer or developer updates token values → git push → CI runs WCAG checks 
+across all themes → publishes to Verdaccio → compiles all themes into a single bundle → 
+uploads to CDN.
+
+Runtime flow: Host application loads the full theme bundle from the CDN once on startup → 
+populates the theme selector dropdown → user selects a theme → applyTheme() sets CSS 
+custom properties on document.documentElement and applies a layout class to body → all 
+MFEs reflect the change automatically via CSS inheritance → selection is persisted to 
+localStorage.
+
+Page 2
+
+
+
+Theme Configuration
+
+2.2  Layer Breakdown
+
+Layer What It Does Notes
+
+Source The theme package (@ctms/theme). All Single source of truth for all 
+colour, typography, spacing, and layout theme definitions.
+values for every available theme live here.
+
+Registry (Verdaccio) Stores every version of the theme catalogue Never delete old versions. 
+ever published. Enables rollback. Rollback is one command.
+
+CI Gate Runs WCAG 2.2 AA checks against every Checks all themes — not just 
+colour combination in every theme. Blocks the default.
+publishes that fail.
+
+CDN Serves a single all-themes.js bundle Versioned URL cached 
+containing every available theme. Loaded forever. Stable URL cached 
+once by the host app. 60 seconds.
+
+Runtime Switcher Host application logic that applies a No network call at switch 
+selected theme by setting CSS variables time. Uses already-loaded 
+and layout classes on the document root. bundle.
+
+Browser / MFEs Each MFE consumes CSS custom MFEs must not hardcode any 
+properties via var(). Changes propagate colour, spacing, or font 
+automatically via CSS inheritance. values.
+
+localStorage Persists the user's selected theme name See Section 5.5 for key 
+and a cached copy of the last theme bundle definitions.
+as a fallback.
+
+Secrets Manager Stores NPM auth tokens CI needs to Tokens decrypted only inside 
+publish to Verdaccio. Never appear in code the CI environment.
+or config.
+
+Theme Catalogue The full set of available themes, each with The dropdown is populated 
+all token categories and layout config. from this — not a hardcoded 
+Versioned as a unit. list.
+
+3  How It Works
+
+3.1  Flow A — Shipping a New or Updated Theme
+This flow runs whenever a designer or developer updates token values or adds a new theme to 
+the catalogue.
+
+Page 3
+
+
+
+Theme Configuration
+
+1. Update token values or add a new theme definition to the theme package source.
+2. Bump the version number (e.g. 2.1.0 → 2.2.0) and push to the repository.
+3. CI pulls the new version from Verdaccio and runs WCAG 2.2 AA contrast checks against 
+
+every colour combination in every theme. If any fail, the publish is blocked — nothing 
+proceeds.
+
+4. CI compiles all themes into a single all-themes.js bundle and uploads it to the CDN at 
+both a permanent versioned URL and the stable URL.
+
+5. Within 60 seconds, the host application picks up the updated bundle on next page load. 
+The theme selector dropdown automatically reflects any new or removed themes.
+
+3.2  Flow B — User Selects a Theme at Runtime
+This flow runs whenever a user picks a theme from the dropdown in the host application header.
+
+6. User opens the theme selector in the host application header.
+7. The dropdown is populated from the already-loaded theme bundle — no network 
+
+request is made at this point.
+8. User selects a theme.
+9. The host application calls applyTheme(), which sets all CSS custom properties on 
+
+document.documentElement and applies the appropriate layout class to the body 
+element.
+
+10. All MFEs reflect the change instantly through CSS inheritance. No reload, no network 
+request, no cross-MFE coordination required.
+
+11. The selection is saved to localStorage so it survives page refresh.
+
+4  The Pieces and What They Do
+
+Piece What It Is Why It Matters
+
+Verdaccio Private NPM registry Stores all theme catalogue versions. 
+Nobody outside the team can touch it. 
+Enables reliable rollback.
+
+Theme package NPM package with all theme Single source of truth for every token 
+definitions value across every theme.
+
+CI pipeline Build and check automation Runs WCAG checks on all themes, 
+handles publishing, compiles the bundle, 
+uploads to CDN.
+
+CDN File delivery network Serves the compiled all-themes.js bundle 
+globally. Fast, reliable, cache-controlled.
+
+Page 4
+
+
+
+Theme Configuration
+
+Piece What It Is Why It Matters
+
+all-themes.js bundle Single JS file containing every Loaded once on startup. Enables instant 
+available theme runtime switching with no further network 
+
+calls.
+
+Runtime switcher Logic in the host application Applies selected theme by setting CSS 
+variables and layout classes on the 
+document root.
+
+CSS custom properties Browser's way of consuming MFEs use var(--color-primary) etc. 
+the theme Changes on the root propagate 
+
+everywhere automatically.
+
+Layout classes CSS classes applied to body Controls structural layout variants that 
+by the switcher CSS variables alone cannot handle.
+
+localStorage Browser storage Persists theme selection and caches the 
+bundle as a CDN fallback.
+
+Secrets manager Credential store Keeps NPM auth tokens locked down. 
+They never appear in code.
+
+5  Tokens, Keys, and What's Visible
+
+5.1  Design Tokens vs Auth Tokens
+The word 'token' refers to two completely different things in this system:
+
+Term What It Actually Is
+
+Design token A CSS variable value — for example --color-primary: #2563EB. Not 
+secret.
+
+NPM auth token A credential that lets CI publish to or install from Verdaccio. Secret — 
+stored in the secrets manager only.
+
+5.2  Token Categories
+Themes now cover more than colour. Every theme definition in the catalogue includes all of the 
+following token categories:
+
+Page 5
+
+
+
+Theme Configuration
+
+Category Examples Controls
+
+Colour --color-primary, --color-bg, --color- All colour values across every MFE
+error
+
+Typography --font-family-base, --font-size-base, Text rendering globally
+--line-height-base
+
+Spacing --spacing-unit, --card-padding, -- Whitespace and sizing throughout 
+container-width the layout
+
+Layout dimensions --sidebar-width, --header-height Structural measurements applied as 
+CSS variables
+
+Layout variant (class) layout-sidebar, layout-top-nav Structural layout switching — applied 
+as a class on body, not a CSS 
+variable
+
+Density (class) density-compact, density- Component-level spacing density — 
+comfortable applied as a class on body
+
+Layout variant and density are CSS class names, not CSS variables. The runtime switcher 
+applies them to the body element. Each MFE must ship CSS for all layout variant and density 
+classes. The host activates the correct one at runtime.
+
+5.3  Can People See the JavaScript?
+Yes. The all-themes.js bundle is loaded from the CDN and is visible to anyone in browser 
+DevTools. This is expected and fine — there is nothing sensitive in it. The bundle contains 
+colour hex values, font names, spacing numbers, and layout class names.
+
+5.4  Encryption
+Theme files are served over HTTPS. There is nothing secret in them, so nothing further is 
+encrypted. NPM auth tokens used by CI are stored in the secrets manager and decrypted only 
+inside the CI environment. No decryption keys are shipped to the browser.
+
+5.5  Local Storage
+Three things are stored in the browser's localStorage:
+
+Key What's in It Cleared on Logout?
+
+ctms:theme-preference Name of the currently selected theme (e.g. No — it is a user 
+'ocean-compact') preference
+
+Page 6
+
+
+
+Theme Configuration
+
+Key What's in It Cleared on Logout?
+
+ctms:token-cache Last loaded theme bundle, used as a CDN Yes
+fallback on cold load
+
+6  Caching
+
+Where How Long Why
+
+CDN — versioned URL Forever Points to one specific version. It will never change, 
+/themes/2.2.0/all- so permanent caching is safe.
+themes.js
+
+CDN — stable URL 60 seconds Gets updated when a new version is published. 
+/themes/stable/all- Short TTL ensures users pick up changes quickly.
+themes.js
+
+Browser Follows CDN The browser respects Cache-Control headers. 
+headers The bundle is also stashed in localStorage as a 
+
+fallback if the CDN is slow or unavailable.
+
+Verdaccio Server-side cache Speeds up CI builds so packages do not need to 
+be fetched from scratch on every run.
+
+7  Where Assets Live
+The theme package contains only token values. Actual asset files live elsewhere:
+
+Asset Location How the Theme References It
+
+Web fonts CDN → /assets/fonts/ The font-family token points to the CDN 
+URL
+
+Icons Separate package Versioned independently of the theme
+(@ctms/icons)
+
+Logo Object storage (S3-compatible) Referenced by an opaque asset ID in a 
+URL token
+
+Theme bundle CDN → /themes/{version}/all- Fetched once by the host application on 
+themes.js startup
+
+Page 7
+
+
+
+Theme Configuration
+
+8  Light, Dark, and Runtime Theme Selection
+Light and dark mode are two of many available themes in the catalogue. They share the same 
+token names but have different values. The runtime switcher handles all theme selection — 
+light/dark is no longer a special case.
+
+8.1  Token Values — Light and Dark
+
+Token Light Dark
+
+--color-bg #F9FAFB #111827
+
+--color-surface #FFFFFF #1F2937
+
+--color-text #111827 #F9FAFB
+
+--color-text-muted #4B5563 #9CA3AF
+
+--color-primary #2563EB #60A5FA
+
+--color-error #B91C1C #FCA5A5
+
+--color-success #065F46 #6EE7B7
+
+--color-border #D1D5DB #374151
+
+--color-focus #2563EB #60A5FA
+
+8.2  On Load — Theme Resolution Order
+When the host application starts, it resolves the active theme in the following order:
+
+12. Check localStorage for a saved theme name (ctms:theme-preference). If present, apply 
+that theme — this covers colour scheme, spacing, and layout preference.
+
+13. If no saved preference exists, check the OS-level prefers-color-scheme media query. 
+Apply the default dark theme if the result is dark, otherwise apply the default light theme.
+
+14. Populate the theme selector dropdown to reflect the active theme.
+
+The original document defaulted to light mode regardless of the OS preference. This has been 
+corrected. Respecting prefers-color-scheme is both a UX improvement and an accessibility 
+consideration.
+
+Page 8
+
+
+
+Theme Configuration
+
+9  Accessibility (WCAG 2.2 AA)
+
+9.1  What CI Checks Automatically
+Every time a new theme version is published, the pipeline runs the following checks across 
+every theme in the catalogue. If any fail, the publish is blocked without exception.
+
+• Colour contrast — text requires at least 4.5:1 contrast against its background. Large text 
+is permitted a 3:1 ratio.
+
+• Focus ring — must be at least 2px wide with 3:1 contrast against neighbouring colours.
+• Target size — interactive elements must be at least 24×24px. The default target is 44px 
+
+for comfort.
+• Token completeness — every theme must declare all required tokens from every 
+
+category (colour, typography, spacing, layout variant, density).
+
+9.2  What Needs a Real Person
+Some checks cannot be automated. Before any version is tagged as stable, a team member 
+must complete the following:
+
+Check What to Do Applies To
+
+200% zoom Zoom the browser to 200%. Nothing should be All themes
+cut off and there should be no horizontal 
+scrollbar.
+
+Keyboard navigation Tab through the entire page. Every interactive All themes
+element should receive a clear focus ring. Test 
+in both light and dark variants.
+
+Dark mode contrast Switch to dark mode and read the page. Dark themes
+Passing CI numbers does not guarantee dark 
+mode looks correct in context.
+
+Focus rings on colour Click through every theme. Focused elements All themes
+on coloured buttons must still show a visible 
+outline.
+
+Layout variants Switch between every layout variant (sidebar, All themes × all layout 
+top-nav) and verify that each MFE renders variants
+correctly in each configuration.
+
+Theme × layout Test every combination of theme and layout Full matrix
+matrix variant before tagging stable. A theme that 
+
+passes in sidebar layout may break in top-nav.
+
+Page 9
+
+
+
+Theme Configuration
+
+9.3  WCAG 2.2 Criteria Covered
+
+Rule Meaning How
+
+1.4.3  Contrast Text must be readable against its background Auto (CI)
+
+1.4.10 Reflow No horizontal scrolling at 320px Manual
+
+1.4.11 Non-text Borders and icons must be visible Token design
+contrast
+
+1.4.12 Text spacing Layout must not break when text spacing is Token design
+tweaked
+
+2.4.11 Focus Focus indicators must be obvious Auto (CI)
+appearance
+
+2.5.7  Draggable Draggable elements must also work with a Manual
+moves single pointer action
+
+2.5.8  Target size Buttons and links must be large enough to tap Auto (CI)
+comfortably
+
+3.2.6  Consistent help Help links must appear in the same position Token design
+on every page
+
+3.3.7  Redundant entry Users must not be asked to enter the same Manual
+information twice
+
+10  Versioning and Rollback
+Versioning follows standard NPM practice. Every publish receives a version number. The stable 
+dist-tag points to whichever version is currently live.
+
+dist-tag commands use the npm CLI for registry operations regardless of whether the team uses 
+Yarn for day-to-day package management. Yarn's yarn tag add command is an equivalent 
+alternative if consistency is preferred.
+
+10.1  Publishing
+15. Update token values or add new themes to the package source.
+16. Bump the version (e.g. 2.0.1 → 2.1.0).
+17. Run npm publish. CI runs accessibility checks across all themes and, if everything 
+
+passes, pushes the package to Verdaccio.
+
+Page 10
+
+
+
+Theme Configuration
+
+18. CI compiles all themes into the all-themes.js bundle and uploads it to the CDN.
+19. Point the stable tag at the new version:
+
+npm dist-tag add @ctms/theme@2.1.0 stable
+
+10.2  Rolling Back
+If something is wrong with a published version, one command moves stable back to a previous 
+version:
+
+npm dist-tag add @ctms/theme@2.0.1 stable
+
+CI detects the change, rebuilds from that version, and re-uploads the all-themes.js bundle to the 
+CDN. Old versions are never deleted from Verdaccio, so rollback is always available.
+
+Rolling back the theme catalogue removes any themes that were added in versions after the 
+rollback target. For example, rolling back from 2.2.0 to 2.1.0 removes any theme that was 
+introduced in 2.2.0. The selector dropdown will no longer show it, and any user who had that 
+theme selected will revert to the default on next load.
+
+11  Deployment
+
+11.1  The Process
+No website redeployment is needed. The site keeps running; only the theme bundle on the CDN 
+changes.
+
+20. A designer updates colour, font, or spacing values — or adds a new theme — in the 
+package source.
+
+21. A developer bumps the version and pushes to the repository.
+22. CI takes over: runs contrast checks across all themes, publishes to Verdaccio, compiles 
+
+the bundle, uploads to CDN. If any accessibility check fails, it stops here.
+23. QA runs through the manual checklist (Section 9.2), covering every theme and every 
+
+layout variant combination.
+24. The developer tags the version as stable.
+25. On the next page load, users receive the updated bundle automatically. The theme 
+
+selector reflects any changes without further action.
+
+The no-redeploy guarantee only holds if the host application always loads from the stable CDN 
+URL — never from a hardcoded version URL. This is a hard requirement. See Section 12 for the  
+full MFE integration contract.
+
+Page 11
+
+
+
+Theme Configuration
+
+11.2  Tools
+
+Tool What It's For
+
+Verdaccio Private NPM registry. All theme catalogue packages live here.
+
+npm / yarn Publishing, installing, and tagging versions. npm CLI used for dist-
+tag registry operations.
+
+CI/CD pipeline Automated backbone — runs checks across all themes, publishes, 
+builds, deploys.
+
+CDN Delivers the all-themes.js bundle to users fast and globally.
+
+Secrets manager Keeps NPM auth tokens locked down. They never appear in code.
+
+WebAIM Contrast Browser tool for manually verifying contrast ratios before release.
+
+12  MFE Integration Contract
+This section defines the obligations of each team for the theme system to work correctly across 
+all micro frontends. All MFE teams must read and follow this contract.
+
+12.1  What Each MFE Must Do
+• Use CSS custom properties exclusively for all colours, typography, and spacing. Never 
+
+hardcode values such as color: #2563EB — always use color: var(--color-primary).
+• Ship CSS for all layout variant classes (layout-sidebar, layout-top-nav) and density 
+
+classes (density-compact, density-comfortable). The host application activates the 
+correct class at runtime — the MFE just needs the rules to be present.
+
+• Never load the theme bundle independently. The host application loads it once on 
+startup and sets variables on the document root. MFEs inherit them through CSS 
+cascade.
+
+• Never write to ctms:theme-preference or ctms:token-cache in localStorage. Only the 
+host application manages these keys.
+
+• Optionally listen for the theme-changed custom event on window if the MFE needs to 
+react programmatically to a theme switch — for example, to re-render a canvas element 
+that does not respond to CSS changes.
+
+Page 12
+
+
+
+Theme Configuration
+
+12.2  What the Host Application Must Do
+• Always load the theme bundle from the stable CDN URL. Never hardcode a versioned 
+
+URL into the HTML. The no-redeploy guarantee depends entirely on this.
+• Populate the theme selector dropdown from the loaded bundle — not from a hardcoded 
+
+list. This ensures the dropdown always reflects whatever is in the published catalogue.
+• On theme selection, apply CSS variables and layout/density classes atomically. Do not 
+
+apply one without the other.
+• Dispatch a theme-changed custom event on window after applying the theme so MFEs 
+
+that need to react programmatically can do so.
+• On startup, resolve the active theme using the order defined in Section 8.2: saved 
+
+preference first, then OS preference, then default light.
+
+12.3  What CI Must Enforce
+• Run WCAG checks against every colour combination in every theme — not just the 
+
+default.
+• Validate that every theme in the catalogue declares a layout variant and density class.
+• Block any publish where a theme is missing required tokens from the full taxonomy 
+
+defined in Section 5.2.
+• Fail the build if the bundle size exceeds an agreed threshold — loading all themes at 
+
+once should remain fast.
+
+13  Advancements — Layout as a Theme Dimension
+The token system described above covers colours, typography, and spacing as first-class 
+theme concerns. Layout configuration is a natural extension of this model. The following 
+describes how layout switching can be incorporated into the theme catalogue for teams that 
+want deeper structural variation between themes.
+
+13.1  Layout Variant Tokens
+Spacing and sizing tokens that already live in CSS variables can drive significant layout 
+changes without any structural DOM changes. Examples:
+
+--sidebar-width:      240px   (default) or 0px (top-nav layout)
+--header-height:      64px    (default) or 48px (compact)
+--container-max-width:1280px  (default) or 1440px (wide)
+--card-padding:       24px    (comfortable) or 12px (compact)
+--grid-columns:       12      (default) or 16 (wide canvas)
+
+Page 13
+
+
+
+Theme Configuration
+
+13.2  Structural Layout via CSS Classes
+For genuinely different structural layouts — such as a sidebar navigation versus a top 
+navigation bar — CSS variables are not sufficient because the document flow itself changes. 
+The recommended approach is to have each theme declare a layout class name as part of its 
+definition. The runtime switcher applies that class to the body element, and each MFE ships 
+scoped CSS for each class:
+
+/* MFE ships this CSS for all layout variants */
+.layout-sidebar .mfe-container {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+}
+
+.layout-top-nav .mfe-container {
+  display: flex;
+  flex-direction: column;
+}
+
+13.3  Theme Definition Shape
+A complete theme definition — including layout configuration — looks like the following:
+
+{ 
+  themeName: 'ocean-compact',
+  meta: {
+    label:       'Ocean Compact',
+    description: 'Blue palette with dense layout'
+  },
+  tokens: {
+    'color-primary':    '#0EA5E9',
+    'font-family-base': 'Inter, sans-serif',
+    'font-size-base':   '14px',
+    'spacing-unit':     '4px',
+    'sidebar-width':    '200px',
+    'header-height':    '48px',
+  },
+  layout:  'layout-sidebar',
+  density: 'density-compact',
+}
+
+Page 14
+
+
+
+Theme Configuration
+
+13.4  Considerations Before Adopting Layout Themes
+Teams should be aware of the following before introducing layout variants into the theme 
+catalogue:
+
+• Every MFE must ship CSS for every layout variant class. This creates a coupling 
+between the theme catalogue and MFE CSS that needs to be managed as the 
+catalogue evolves.
+
+• Adding a new layout variant to the catalogue requires all MFEs to add corresponding 
+CSS before the variant is tagged as stable — otherwise MFEs will render incorrectly 
+under that variant.
+
+• The QA matrix grows with every new layout variant. Every theme must be tested against 
+every layout variant before release.
+
+• Consider feature-flagging layout variants initially, enabling them only for teams that have 
+confirmed their MFEs are ready.
+
+— End of Document —
+
+Page 15

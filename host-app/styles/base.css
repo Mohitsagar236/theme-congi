@@ -1,0 +1,343 @@
+/* ============================================================
+   base.css — Host application base styles
+   ============================================================
+   RULE: Every colour, font, and spacing value MUST come from
+   a CSS custom property (var()). Never hardcode values like
+   color: #2563EB — always use color: var(--color-primary).
+   This contract is what makes runtime theme switching work.
+   ============================================================ */
+
+/* ── Reset ────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── Root / HTML ──────────────────────────────────────────── */
+html {
+  font-size: var(--font-size-base, 16px);
+  line-height: var(--line-height-base, 1.5);
+  background-color: var(--color-bg, #F9FAFB);
+  color: var(--color-text, #111827);
+  font-family: var(--font-family-base, 'Inter, system-ui, sans-serif');
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+/* ── Accessibility ────────────────────────────────────────── */
+
+/* WCAG 2.4.11 — Focus appearance: 2px minimum, 3:1 contrast */
+:focus-visible {
+  outline: 3px solid var(--color-focus, #2563EB);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Skip link (keyboard navigation — WCAG 2.4) */
+.skip-link {
+  position: absolute;
+  top: -9999px;
+  left: 0;
+  z-index: 9999;
+  padding: 0.5rem 1rem;
+  background-color: var(--color-surface, #fff);
+  color: var(--color-text, #111827);
+  text-decoration: none;
+  border: 2px solid var(--color-focus, #2563EB);
+  border-radius: 4px;
+}
+.skip-link:focus {
+  top: 0;
+}
+
+/* Error banner (shown when theme bundle cannot load) */
+.banner-error {
+  padding: calc(var(--spacing-unit, 8px) * 2);
+  background-color: var(--color-error, #B91C1C);
+  color: var(--color-on-error, #FFFFFF);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* ── App Header ───────────────────────────────────────────── */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--header-height, 64px);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing-unit, 8px) * 2);
+  padding: 0 calc(var(--spacing-unit, 8px) * 3);
+  background-color: var(--color-surface, #fff);
+  border-bottom: 1px solid var(--color-border, #D1D5DB);
+}
+
+/* Logo — minimum 44×44px tap target (WCAG 2.5.8) */
+.app-logo {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--color-primary, #2563EB);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Main nav */
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing-unit, 8px) * 2);
+  flex: 1;
+}
+
+.app-nav__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 calc(var(--spacing-unit, 8px));
+  color: var(--color-text, #111827);
+  text-decoration: none;
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+.app-nav__link:hover {
+  color: var(--color-primary, #2563EB);
+  background-color: var(--color-bg, #F9FAFB);
+}
+
+/* ── Theme Selector ───────────────────────────────────────── */
+.theme-selector {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing-unit, 8px));
+  margin-left: auto;
+}
+
+.theme-selector__label {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted, #4B5563);
+  white-space: nowrap;
+}
+
+.theme-selector__active {
+  font-weight: 600;
+  color: var(--color-text, #111827);
+}
+
+/* WCAG 2.5.8 — minimum 44px height interactive control */
+.theme-selector__dropdown {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-border, #D1D5DB);
+  border-radius: 6px;
+  background-color: var(--color-surface, #fff);
+  color: var(--color-text, #111827);
+  font-family: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* ── Layout: layout-sidebar ───────────────────────────────── */
+.layout-sidebar .app-layout {
+  display: grid;
+  grid-template-columns: var(--sidebar-width, 240px) 1fr;
+  min-height: calc(100vh - var(--header-height, 64px));
+}
+
+.layout-sidebar .app-sidebar {
+  display: block;
+}
+
+/* ── Layout: layout-top-nav ───────────────────────────────── */
+.layout-top-nav .app-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--header-height, 64px));
+}
+
+.layout-top-nav .app-sidebar {
+  display: none;
+}
+
+/* ── Sidebar ──────────────────────────────────────────────── */
+.app-sidebar {
+  background-color: var(--color-surface, #fff);
+  border-right: 1px solid var(--color-border, #D1D5DB);
+  padding: calc(var(--spacing-unit, 8px) * 2);
+}
+
+.app-sidebar__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-unit, 8px) / 2);
+}
+
+.app-sidebar__link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 calc(var(--spacing-unit, 8px) * 1.5);
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--color-text, #111827);
+  font-size: 0.875rem;
+}
+.app-sidebar__link:hover {
+  background-color: var(--color-bg, #F9FAFB);
+  color: var(--color-primary, #2563EB);
+}
+.app-sidebar__link--active {
+  background-color: var(--color-primary, #2563EB);
+  color: var(--color-on-primary, #FFFFFF);
+  font-weight: 600;
+}
+
+/* ── Main content ─────────────────────────────────────────── */
+.app-main {
+  padding: calc(var(--spacing-unit, 8px) * 3);
+  max-width: var(--container-width, 1280px);
+  background-color: var(--color-bg, #F9FAFB);
+  overflow-x: hidden; /* WCAG 1.4.10 Reflow */
+}
+
+.page-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--color-text, #111827);
+  margin-bottom: calc(var(--spacing-unit, 8px));
+}
+
+.page-subtitle {
+  color: var(--color-text-muted, #4B5563);
+  margin-bottom: calc(var(--spacing-unit, 8px) * 3);
+}
+
+/* ── MFE iframe slot ──────────────────────────────────────── */
+.mfe-slot {
+  border: 1px solid var(--color-border, #D1D5DB);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: calc(var(--spacing-unit, 8px) * 3);
+}
+
+.mfe-frame {
+  display: block;
+  width: 100%;
+  min-height: 340px;
+  border: none;
+  background-color: var(--color-bg, #F9FAFB);
+}
+
+/* ── Token preview card ───────────────────────────────────── */
+.token-preview {
+  background-color: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #D1D5DB);
+  border-radius: 8px;
+  padding: var(--card-padding, 24px);
+}
+
+.token-preview h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text, #111827);
+  margin-bottom: calc(var(--spacing-unit, 8px) * 2);
+}
+
+.token-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: calc(var(--spacing-unit, 8px));
+}
+
+.token-item {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing-unit, 8px));
+  padding: calc(var(--spacing-unit, 8px));
+  border: 1px solid var(--color-border, #D1D5DB);
+  border-radius: 4px;
+  background-color: var(--color-bg, #F9FAFB);
+  font-size: 0.8125rem;
+}
+
+.token-swatch {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border, #D1D5DB);
+}
+
+.token-name {
+  flex: 1;
+  color: var(--color-text-muted, #4B5563);
+  font-family: var(--font-family-mono, Menlo, Consolas, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.token-value {
+  color: var(--color-text, #111827);
+  font-family: var(--font-family-mono, Menlo, Consolas, monospace);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ── Density: comfortable (default) ──────────────────────── */
+.density-comfortable .token-item {
+  padding: calc(var(--spacing-unit, 8px));
+  font-size: 0.8125rem;
+}
+
+/* ── Density: compact ─────────────────────────────────────── */
+.density-compact .token-item {
+  padding: calc(var(--spacing-unit, 4px));
+  font-size: 0.75rem;
+}
+
+.density-compact .token-swatch {
+  width: 20px;
+  height: 20px;
+}
+
+/* ── Responsive / WCAG 1.4.10 Reflow at 320px ────────────── */
+@media (max-width: 480px) {
+  .app-header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: calc(var(--spacing-unit, 8px));
+    gap: calc(var(--spacing-unit, 8px));
+  }
+
+  .theme-selector {
+    width: 100%;
+  }
+
+  .theme-selector__dropdown {
+    flex: 1;
+  }
+
+  .token-grid {
+    grid-template-columns: 1fr;
+  }
+}

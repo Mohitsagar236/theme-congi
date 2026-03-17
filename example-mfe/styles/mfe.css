@@ -1,0 +1,219 @@
+/* ============================================================
+   mfe.css — Example Micro-Frontend styles
+
+   CONTRACT (Section 12.1):
+     1. Use var() for EVERY colour, typography, and spacing value.
+     2. Ship CSS for ALL layout variant classes.
+     3. Ship CSS for ALL density classes.
+     4. Never hardcode values like color: #2563EB.
+   ============================================================ */
+
+/* ── MFE container ────────────────────────────────────────── */
+.mfe-container {
+  padding: var(--card-padding, 24px);
+  min-height: 100vh;
+  background-color: var(--color-bg, #F9FAFB);
+  color: var(--color-text, #111827);
+  font-family: var(--font-family-base, 'Inter, system-ui, sans-serif');
+  font-size: var(--font-size-base, 16px);
+  line-height: var(--line-height-base, 1.5);
+}
+
+/* ── Layout variants (both must be present — Section 12.1) ── */
+
+/* layout-sidebar: grid with space for the host sidebar */
+.layout-sidebar .mfe-container {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+/* layout-top-nav: full-width column layout */
+.layout-top-nav .mfe-container {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── MFE header ───────────────────────────────────────────── */
+.mfe-header {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing-unit, 8px) * 2);
+  padding-bottom: calc(var(--spacing-unit, 8px) * 2);
+  margin-bottom: calc(var(--spacing-unit, 8px) * 3);
+  border-bottom: 1px solid var(--color-border, #D1D5DB);
+}
+
+.mfe-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text, #111827);
+}
+
+.mfe-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background-color: var(--color-success, #065F46);
+  color: var(--color-on-success, #FFFFFF);
+}
+
+/* ── Card grid ────────────────────────────────────────────── */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: calc(var(--spacing-unit, 8px) * 2);
+  margin-bottom: calc(var(--spacing-unit, 8px) * 3);
+}
+
+/* ── Card ─────────────────────────────────────────────────── */
+.card {
+  background-color: var(--color-surface, #FFFFFF);
+  border: 1px solid var(--color-border, #D1D5DB);
+  border-radius: 8px;
+  padding: var(--card-padding, 24px);
+}
+
+.card__title {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-text-muted, #4B5563);
+  margin-bottom: calc(var(--spacing-unit, 8px));
+}
+
+.card__value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--color-text, #111827);
+  margin-bottom: calc(var(--spacing-unit, 8px) / 2);
+}
+
+.card__delta {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.card__delta--positive { color: var(--color-success, #065F46); }
+.card__delta--negative { color: var(--color-error, #B91C1C);  }
+
+/* ── Density variants (both must be present — Section 12.1) ─ */
+
+.density-comfortable .card {
+  padding: var(--card-padding, 24px);
+}
+.density-comfortable .card-grid {
+  gap: calc(var(--spacing-unit, 8px) * 2);
+}
+.density-comfortable .card__value {
+  font-size: 1.75rem;
+}
+
+.density-compact .card {
+  padding: calc(var(--spacing-unit, 4px) * 2);
+}
+.density-compact .card-grid {
+  gap: var(--spacing-unit, 4px);
+}
+.density-compact .card__value {
+  font-size: 1.375rem;
+}
+.density-compact .card__title {
+  font-size: 0.75rem;
+}
+.density-compact .mfe-container {
+  padding: calc(var(--spacing-unit, 4px) * 2);
+}
+
+/* ── Action bar ───────────────────────────────────────────── */
+.action-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing-unit, 8px));
+  margin-bottom: calc(var(--spacing-unit, 8px) * 3);
+}
+
+/* ── Buttons ──────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px; /* WCAG 2.5.8 target size */
+  min-width: 44px;
+  padding: 0.5rem 1.125rem;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border: 2px solid transparent;
+  cursor: pointer;
+  line-height: 1.25;
+  transition: filter 0.12s, background-color 0.12s, border-color 0.12s;
+}
+
+/* WCAG 2.4.11 — Focus appearance */
+.btn:focus-visible {
+  outline: 3px solid var(--color-focus, #2563EB);
+  outline-offset: 2px;
+}
+
+.btn--primary {
+  background-color: var(--color-primary, #2563EB);
+  border-color: var(--color-primary, #2563EB);
+  color: var(--color-on-primary, #FFFFFF);
+}
+.btn--primary:hover { filter: brightness(1.12); }
+
+.btn--secondary {
+  background-color: transparent;
+  border-color: var(--color-primary, #2563EB);
+  color: var(--color-primary, #2563EB);
+}
+.btn--secondary:hover {
+  background-color: var(--color-bg, #F9FAFB);
+}
+
+.btn--danger {
+  background-color: var(--color-error, #B91C1C);
+  border-color: var(--color-error, #B91C1C);
+  color: var(--color-on-error, #FFFFFF);
+}
+.btn--danger:hover { filter: brightness(1.12); }
+
+/* ── Alerts ───────────────────────────────────────────────── */
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--spacing-unit, 8px));
+  padding: calc(var(--spacing-unit, 8px) * 1.5);
+  border-radius: 6px;
+  font-size: 0.875rem;
+  margin-bottom: calc(var(--spacing-unit, 8px));
+  border-left: 4px solid transparent;
+}
+
+.alert--success {
+  background-color: var(--color-bg, #F9FAFB);
+  color: var(--color-success, #065F46);
+  border-left-color: var(--color-success, #065F46);
+}
+
+.alert--error {
+  background-color: var(--color-bg, #F9FAFB);
+  color: var(--color-error, #B91C1C);
+  border-left-color: var(--color-error, #B91C1C);
+}
+
+/* ── Responsive (WCAG 1.4.10 Reflow at 320px) ────────────── */
+@media (max-width: 360px) {
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
+  .action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -1,0 +1,76 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Verdaccio configuration — CTMS private NPM registry (Section 4 / 11.2)
+#
+# Purpose: version and quality-gate layer for @ctms/theme.
+#   - Stores every published version of @ctms/theme (NEVER delete old versions
+#     — rollback is npm dist-tag add @ctms/theme@<version> stable)
+#   - Proxies all non-@ctms packages through to public npm
+#   - Restricts publish to authenticated CI only
+#
+# Start Verdaccio:  npx verdaccio --config ./verdaccio/config.yaml
+# Default port:     http://localhost:4873
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Where Verdaccio stores its package data on disk
+storage: ./verdaccio/storage
+
+# ── Authentication ─────────────────────────────────────────────────────────
+auth:
+  htpasswd:
+    file: ./verdaccio/htpasswd
+    # Set to -1 to disable self-registration in production.
+    # Add CI user manually: npx htpasswd -b ./verdaccio/htpasswd ci-user <password>
+    max_users: -1
+
+# ── Web UI ──────────────────────────────────────────────────────────────────
+web:
+  title: CTMS Theme Registry
+  enable: true
+
+# ── Uplinks (public npm passthrough) ────────────────────────────────────────
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+    cache: true           # Cache public packages locally — speeds up CI builds
+
+# ── Package access rules ─────────────────────────────────────────────────────
+packages:
+  # @ctms scope — fully managed by this registry; no public proxy
+  '@ctms/*':
+    access: $authenticated    # Read: authenticated users only
+    publish: $authenticated   # Write: authenticated users only
+    proxy: false              # Never leak to public npm
+
+  # All other scopes — read-only passthrough to public npm
+  '**':
+    access: $all
+    publish: $authenticated
+    proxy: npmjs
+
+# ── Server ──────────────────────────────────────────────────────────────────
+server:
+  keepAliveTimeout: 60
+
+# ── Logging ─────────────────────────────────────────────────────────────────
+logs:
+  type: stdout
+  format: pretty
+  level: http
+
+# ── Security ────────────────────────────────────────────────────────────────
+# NPM auth tokens are stored in the CI secrets manager and injected via the
+# NODE_AUTH_TOKEN environment variable. They NEVER appear in config files.
+security:
+  api:
+    jwt:
+      sign:
+        expiresIn: 7d
+  web:
+    sign:
+      expiresIn: 7d
+
+# ── NOTE ON ROLLBACK (Section 10.2) ─────────────────────────────────────────
+# Never run `npm unpublish @ctms/theme` or delete packages from storage.
+# Rollback procedure:
+#   npm dist-tag add @ctms/theme@<previous-version> stable
+# CI will detect the new stable pointer, rebuild, and re-upload to CDN.
